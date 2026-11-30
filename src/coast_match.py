@@ -134,11 +134,8 @@ def match_chip(image, usable_rows, coast, predicted):
     return result | {"reason": reason}
 
 
-def match_pass(folder, orbit, catalog=CATALOG, allow_nonstandard=False):
-    folder = folder.expanduser().resolve()
-    p = load_pass(folder, channels=(2,))
-    if not p.identity or p.identity.status != "consistent" or p.status != "ok" or 2 not in p.images:
-        raise ValueError("matching requires consistent identity, ok timing and channel 2")
+def measure_landmarks(p, model, catalog):
+    """Measure one catalog against the supplied geometry, preserving its geographic order."""
     usable = p.usable_lines((2,))
     lines, meta = load_coastline()
     targets = json.loads(catalog.read_text())
@@ -153,8 +150,6 @@ def match_pass(folder, orbit, catalog=CATALOG, allow_nonstandard=False):
         or any(not isinstance(e["name"], str) or not e["name"].strip() for e in entries)
     ):
         raise ValueError("catalog must identify the pinned map and distinct named vertices")
-    sat, source = select_orbit(p, orbit, allow_nonstandard=allow_nonstandard)
-    model = MapPredictor(sat, observation_times(p, "fitted"), Scanner.from_pass(p))
     ll = vertices[ids]
     xy = model.geo_to_pixel(ll[:, 1], ll[:, 0])
     # This is a geographic template. Missing imagery is screened at every trial translation.
@@ -163,6 +158,17 @@ def match_pass(folder, orbit, catalog=CATALOG, allow_nonstandard=False):
     for entry, pos in zip(entries, xy, strict=True):
         measurement = match_chip(p.images[2], usable, coast, pos)
         points.append({"vertex": entry["vertex"], "name": entry["name"], **measurement})
+    return points, meta, ll
+
+
+def match_pass(folder, orbit, catalog=CATALOG, allow_nonstandard=False):
+    folder = folder.expanduser().resolve()
+    p = load_pass(folder, channels=(2,))
+    if not p.identity or p.identity.status != "consistent" or p.status != "ok" or 2 not in p.images:
+        raise ValueError("matching requires consistent identity, ok timing and channel 2")
+    sat, source = select_orbit(p, orbit, allow_nonstandard=allow_nonstandard)
+    model = MapPredictor(sat, observation_times(p, "fitted"), Scanner.from_pass(p))
+    points, meta, _ = measure_landmarks(p, model, catalog)
     provenance = implementation_record()
     provenance["packages"]["sgp4"] = version("sgp4")
     return {

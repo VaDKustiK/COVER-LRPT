@@ -9,7 +9,7 @@ from typing import Any
 
 import cv2
 import numpy as np
-from sgp4.exporter import export_omm
+from sgp4.api import WGS72, Satrec
 from skyfield.api import EarthSatellite
 
 from .dataset_audit import fingerprint, implementation_record, input_files, json_bytes
@@ -65,14 +65,41 @@ def landmark_report(model: MapPredictor, data: dict[str, Any], p: PassData) -> d
 def perturbed_model(model: MapPredictor, parameter: str, delta: float) -> MapPredictor:
     """Vary one clock, pointing or epoch element while holding the other inputs fixed."""
     scanner, satellite, times = model.scanner, model.satellite, model.times
-    elements = {"mean_anomaly_deg": "MEAN_ANOMALY", "node_deg": "RA_OF_ASC_NODE"}
     if parameter == "clock_s":
         times = times + delta
-    elif parameter in elements:
-        fields = export_omm(satellite.model, "sensitivity experiment")
-        field = elements[parameter]
-        fields[field] = (fields[field] + delta) % 360
-        satellite = EarthSatellite.from_omm(model.ts, fields)
+    elif parameter in ("mean_motion_rev_day", "mean_anomaly_deg", "node_deg"):
+        # Perturb the mean elements in SGP4's native units at the original epoch.
+        # A launch designator is optional metadata and is unnecessary for propagation.
+        seed = satellite.model
+        motion, anomaly, node = seed.no_kozai, seed.mo, seed.nodeo
+        if parameter == "mean_motion_rev_day":
+            motion += delta * (2 * np.pi / 1440)
+            if not 0 < motion < 20 * (2 * np.pi / 1440):
+                raise ValueError("perturbed mean motion outside supported range")
+        elif parameter == "mean_anomaly_deg":
+            anomaly = (anomaly + np.deg2rad(delta)) % (2 * np.pi)
+        else:
+            node = (node + np.deg2rad(delta)) % (2 * np.pi)
+        epoch_days = (seed.jdsatepoch - 2433281.5) + seed.jdsatepochF  # days since 1949-12-31 UTC
+        adjusted = Satrec()
+        adjusted.sgp4init(
+            WGS72,
+            seed.operationmode,
+            seed.satnum,
+            epoch_days,
+            seed.bstar,
+            seed.ndot,
+            seed.nddot,
+            seed.ecco,
+            seed.argpo,
+            seed.inclo,
+            anomaly,
+            motion,
+            node,
+        )
+        for field in ("intldesg", "classification", "ephtype", "elnum", "revnum"):
+            setattr(adjusted, field, getattr(seed, field))
+        satellite = EarthSatellite.from_satrec(adjusted, model.ts)
     elif parameter in ("roll_deg", "pitch_deg", "yaw_deg"):
         scanner = replace(scanner, **{parameter: getattr(scanner, parameter) + delta})
     else:
