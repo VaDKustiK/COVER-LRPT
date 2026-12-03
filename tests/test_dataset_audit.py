@@ -9,7 +9,7 @@ from src.dataset_audit import REPO, build_audit, json_bytes, load_selection, mai
 def audit_inputs(folder, tmp_path):
     selection = tmp_path / "selection.json"
     selection.write_text(json.dumps({"dev": [folder.name]}))
-    policy = json.loads((REPO / "config/dataset_policy.json").read_text())
+    policy = json.loads((REPO / "dataset_policy.json").read_text())
     policy["selection_roles"] = {"dev": "development"}
     policy_path = tmp_path / "policy.json"
     policy_path.write_bytes(json_bytes(policy))

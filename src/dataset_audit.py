@@ -15,8 +15,10 @@ import numpy as np
 
 from . import imagery, timing
 from .pass_loader import PassData, load_pass
+from .project_files import CHECKOUT, DATA_ROOT, MODULE_DIR, public_file
+from .satdump import decoded_directory
 
-REPO = Path(__file__).resolve().parent.parent
+REPO = DATA_ROOT
 REPORT_NAMES = ("archive_audit.json", "selected_passes.json")
 
 
@@ -117,31 +119,37 @@ def pass_summary(p: PassData) -> dict[str, Any]:
 
 
 def input_files(root: Path, p: PassData) -> dict[str, dict[str, Any]]:
-    relative = Path(p.name)
+    product = decoded_directory(Path(p.name)) / "MSU-MR"
     paths = [
-        relative / "metadata.json",
-        relative / "satdump_output" / "dataset.json",
-        relative / "satdump_output" / "telemetry.json",
-        relative / "satdump_output" / "MSU-MR" / "product.cbor",
+        Path(p.name) / "metadata.json",
+        product.parent / "dataset.json",
+        product.parent / "telemetry.json",
+        product / "product.cbor",
     ]
-    paths.extend(relative / "satdump_output" / "MSU-MR" / p.channel_metadata[ch]["file"] for ch in p.images)
+    paths.extend(product / p.channel_metadata[ch]["file"] for ch in p.images)
     return {str(rel): fingerprint(within(root, str(rel))) for rel in paths if within(root, str(rel)).is_file()}
 
 
 def implementation_record() -> dict[str, Any]:
-    paths = [
-        *sorted((REPO / "src").glob("*.py")),
-        REPO / "pyproject.toml",
-        REPO / "uv.lock",
-    ]
+    files = {f"src/{p.name}": fingerprint(p) for p in sorted(MODULE_DIR.glob("*.py"))}
+    if CHECKOUT:
+        files.update({name: fingerprint(CHECKOUT / name) for name in ("pyproject.toml", "uv.lock")})
     packages = ("numpy", "cbor2", "opencv-python-headless", "skyfield")
     result: dict[str, Any] = {
         "python": platform.python_version(),
         "packages": {name: version(name) for name in packages},
-        "files": {str(p.relative_to(REPO)): fingerprint(p) for p in paths},
+        "files": files,
     }
-    git = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True, check=False)
-    result["git_head_for_context_only"] = git.stdout.strip() if git.returncode == 0 else None
+    if CHECKOUT is None:
+        result["installed_distribution"] = {"name": "cover-lrpt", "version": version("cover-lrpt")}
+        result["git_head_for_context_only"] = None
+        result["authoritative_version"] = "file hashes identify the installed Python sources"
+        return result
+    try:
+        git = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True, check=False)
+        result["git_head_for_context_only"] = git.stdout.strip() if git.returncode == 0 else None
+    except FileNotFoundError:
+        result["git_head_for_context_only"] = None
     result["authoritative_version"] = "file hashes include uncommitted source; git HEAD alone is insufficient"
     return result
 
@@ -288,18 +296,18 @@ def verify_manifest(root: Path, manifest: dict[str, Any]) -> list[str]:
     return failures
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None, *, prog=None) -> int:
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     build = sub.add_parser("build", help="inventory archive and freeze selected decoded inputs")
     build.add_argument("--archive", type=Path, required=True)
     build.add_argument("--selection", type=Path, required=True)
-    build.add_argument("--policy", type=Path, default=REPO / "config/dataset_policy.json")
+    build.add_argument("--policy", type=Path, default=public_file("dataset_policy.json"))
     build.add_argument("--output-dir", type=Path, required=True)
     verify = sub.add_parser("verify", help="verify selected input bytes against a saved manifest")
     verify.add_argument("--archive", type=Path, required=True)
     verify.add_argument("--manifest", type=Path, required=True)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         root = args.archive.expanduser().resolve()
         if not root.is_dir():

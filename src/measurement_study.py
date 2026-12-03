@@ -401,15 +401,15 @@ def run(archive, manifest, picks, output, orbit, allow_nonstandard):
     return report
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None, *, prog=None):
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, required=True, help="dataset audit selected-pass manifest")
     parser.add_argument("--picks", type=Path, action="append", default=[], help="one raw-first JSON sheet per reader")
     parser.add_argument("--orbit", required=True, help="embedded or a local OMM JSON file")
     parser.add_argument("--allow-nonstandard-tle", action="store_true")
     parser.add_argument("--output", type=Path, required=True, help="new local JSON report")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         report = run(args.archive, args.manifest, args.picks, args.output, args.orbit, args.allow_nonstandard_tle)
     except (ValueError, OSError, KeyError, TypeError) as exc:

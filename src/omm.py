@@ -13,7 +13,9 @@ def load_omm_fields(omm_path: Path = OMM_FILE_PATH) -> dict[str, dict[str, objec
         with omm_path.open(encoding="utf-8") as omm_file:
             records = json.load(omm_file)
     except FileNotFoundError as error:
-        raise FileNotFoundError(f"OMM file not found at {omm_path}. Run get_latest_omms.py first.") from error
+        raise FileNotFoundError(
+            f"OMM file not found at {omm_path}. Supply a local orbit file or use cover-lrpt fetch-omms."
+        ) from error
 
     by_satellite: dict[str, dict[str, object]] = {}
     for record in records:

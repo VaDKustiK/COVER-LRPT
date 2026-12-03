@@ -162,3 +162,6 @@ cython_debug/
 
 # Verification runner specific to the private archive
 /tools/verify_map_predictor.py
+
+# Local station state
+/.station/

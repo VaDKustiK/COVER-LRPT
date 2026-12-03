@@ -280,8 +280,8 @@ def build_prediction(
     return report
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None, *, prog=None) -> int:
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument("pass_folder", type=Path)
     parser.add_argument("--orbit", required=True, help="embedded, or an explicit local OMM JSON path")
     parser.add_argument("--timing", required=True, choices=("fitted", "satdump"))
@@ -295,7 +295,7 @@ def main() -> int:
     parser.add_argument("--yaw-delta-deg", type=float, default=0)
     parser.add_argument("--grid-step", type=int, default=32)
     parser.add_argument("--sensitivity", action="store_true")
-    args = vars(parser.parse_args())
+    args = vars(parser.parse_args(argv))
     folder = args.pop("pass_folder")
     args["allow_nonstandard"] = args.pop("allow_nonstandard_tle")
     try:

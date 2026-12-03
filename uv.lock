@@ -225,6 +225,45 @@ wheels = [
 ]
 
 [[package]]
+name = "cover-lrpt"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "cbor2" },
+    { name = "dotenv" },
+    { name = "matplotlib" },
+    { name = "opencv-python-headless" },
+    { name = "requests" },
+    { name = "skyfield" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pre-commit" },
+    { name = "pytest" },
+    { name = "ruff" },
+    { name = "ty" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "cbor2", specifier = ">=6.1.5" },
+    { name = "dotenv", specifier = ">=0.9.9" },
+    { name = "matplotlib", specifier = ">=3.11.2" },
+    { name = "opencv-python-headless", specifier = ">=5.0.0.93" },
+    { name = "requests", specifier = ">=2.34.2" },
+    { name = "skyfield", specifier = ">=1.55" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pre-commit", specifier = ">=4.6.2" },
+    { name = "pytest", specifier = ">=9.1.1" },
+    { name = "ruff", specifier = ">=0.16.5" },
+    { name = "ty", specifier = ">=0.0.78" },
+]
+
+[[package]]
 name = "cycler"
 version = "0.12.1"
 source = { registry = "https://pypi.org/simple" }
@@ -807,45 +846,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/8f/50/d491b746eb3d6155d8206d86415b02d900567d463579173a518debaa4e1f/skyfield-1.55.tar.gz", hash = "sha256:05dce8aafbff3f007f01cabcd2eb1858c43d7465f58c13d22c5a828a6d2fc14b", size = 347730, upload-time = "2026-08-07T20:16:49.772Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/8d/5a/c4cc09d4421de255ca0504485efceb3646a4e5381bfb665647e39bea5cb1/skyfield-1.55-py3-none-any.whl", hash = "sha256:9f98964855067460c94aa81a337194136f4a97a62ba8bbbfac1b8556f2b66ad4", size = 371137, upload-time = "2026-08-07T20:16:50.825Z" },
-]
-
-[[package]]
-name = "template"
-version = "0.1.0"
-source = { virtual = "." }
-dependencies = [
-    { name = "cbor2" },
-    { name = "dotenv" },
-    { name = "matplotlib" },
-    { name = "opencv-python-headless" },
-    { name = "requests" },
-    { name = "skyfield" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "pre-commit" },
-    { name = "pytest" },
-    { name = "ruff" },
-    { name = "ty" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "cbor2", specifier = ">=6.1.5" },
-    { name = "dotenv", specifier = ">=0.9.9" },
-    { name = "matplotlib", specifier = ">=3.11.2" },
-    { name = "opencv-python-headless", specifier = ">=5.0.0.93" },
-    { name = "requests", specifier = ">=2.34.2" },
-    { name = "skyfield", specifier = ">=1.55" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "pre-commit", specifier = ">=4.6.2" },
-    { name = "pytest", specifier = ">=9.1.1" },
-    { name = "ruff", specifier = ">=0.16.5" },
-    { name = "ty", specifier = ">=0.0.78" },
 ]
 
 [[package]]

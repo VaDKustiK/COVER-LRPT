@@ -285,8 +285,8 @@ def run(archive, manifest, paths, orbit, allow_nonstandard):
     }
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None, *, prog=None):
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument("--archive", required=True, type=Path)
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument(
@@ -297,7 +297,7 @@ def main():
     )
     parser.add_argument("--allow-nonstandard-tle", action="store_true")
     parser.add_argument("--output", required=True, type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     archive, output = (p.expanduser().resolve() for p in (args.archive, args.output))
     try:
         if output.exists() or output.is_relative_to(archive):

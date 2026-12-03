@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 import cbor2
 import numpy as np
 
-from .identity import IdentityCheck, IdentityConflict, check_identity
+from .identity import IdentityCheck, IdentityConflict, check_identity, satellite_number
 from .imagery import (
     classify_light,
     daylight_fraction,
@@ -14,7 +14,8 @@ from .imagery import (
     read_channel,
     usable_segments,
 )
-from .timing import TimeModel, aos_from_folder, build_time_model, line_times, timing_status
+from .satdump import LIVE_FOLDER, decoded_directory, recording_anchor
+from .timing import TimeModel, build_time_model, line_times, timing_status
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -85,7 +86,8 @@ def load_pass(folder: Path | str, channels: Iterable[int] = (), *, strict_identi
     'incomplete'; strict_identity=False is for inventory/audit, not orbit fitting.
     """
     folder = Path(folder)
-    product_dir = folder / SATDUMP_SUBDIR
+    decoded = decoded_directory(folder)
+    product_dir = decoded / "MSU-MR"
     product = read_product(product_dir / "product.cbor")
     cfg = dict(product["projection_cfg"])
     raw_timestamps = np.asarray(cfg.pop("timestamps"), dtype=float)
@@ -93,19 +95,22 @@ def load_pass(folder: Path | str, channels: Iterable[int] = (), *, strict_identi
     if not isinstance(lpf, int) or isinstance(lpf, bool) or lpf <= 0:
         raise ValueError("interpolate_timestamps must be a positive integer")
 
-    aos = aos_from_folder(folder.name)
-    norad = int(folder.name.split("_")[2])
+    aos = recording_anchor(folder.name)
     meta_file = folder / "metadata.json"
     metadata = json.loads(meta_file.read_text()) if meta_file.is_file() else {}
-    dataset_file = folder / "satdump_output" / "dataset.json"
+    dataset_file = decoded / "dataset.json"
     dataset = json.loads(dataset_file.read_text()) if dataset_file.is_file() else {}
-    telemetry_file = folder / "satdump_output" / "telemetry.json"
+    telemetry_file = decoded / "telemetry.json"
     telemetry = json.loads(telemetry_file.read_text()) if telemetry_file.is_file() else []
     if telemetry is None:
         telemetry = []  # SatDump emits JSON null when no telemetry was decoded.
     if not isinstance(metadata, dict) or not isinstance(dataset, dict) or not isinstance(telemetry, list):
         raise ValueError("metadata/dataset must be objects and telemetry must be a list")
-    identity = check_identity(norad, product, metadata, dataset, telemetry)
+    native = LIVE_FOLDER.fullmatch(folder.name) is not None
+    norad = satellite_number(dataset.get("satellite")) if native else int(folder.name.split("_")[2])
+    if norad is None:
+        raise ValueError("unrecognized native SatDump dataset satellite")
+    identity = check_identity(norad, product, metadata, dataset, telemetry, native_satdump=native)
     if strict_identity and identity.status == "conflict":
         raise IdentityConflict(f"{folder.name}: {'; '.join(identity.issues)}")
     model = build_time_model(raw_timestamps, aos)

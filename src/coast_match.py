@@ -11,9 +11,10 @@ from .dataset_audit import fingerprint, implementation_record, input_files, json
 from .geometry import MapPredictor, Scanner, observation_times
 from .geometry_orbit import select_orbit
 from .pass_loader import load_pass
+from .project_files import public_file
 from .reference_map import load_coastline, render_coastline
 
-CATALOG = Path(__file__).resolve().parents[1] / "config" / "coastal_landmarks.json"
+CATALOG = public_file("coastal_landmarks.json")
 
 
 @dataclass(frozen=True)
@@ -188,14 +189,14 @@ def match_pass(folder, orbit, catalog=CATALOG, allow_nonstandard=False):
     }
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None, *, prog=None):
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument("pass_folder", type=Path)
     parser.add_argument("--orbit", required=True, help="local OMM JSON file or embedded")
     parser.add_argument("--allow-nonstandard-tle", action="store_true")
     parser.add_argument("--catalog", type=Path, default=CATALOG)
     parser.add_argument("--output", required=True, type=Path, help="new JSON file outside the archive")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     output = args.output.expanduser().resolve()
     try:
         if output.exists() or output.is_relative_to(args.pass_folder.expanduser().resolve().parent):

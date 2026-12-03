@@ -8,7 +8,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 import numpy as np
-from dotenv import load_dotenv
+from dotenv import find_dotenv, load_dotenv
 from skyfield.api import EarthSatellite, wgs84
 
 from .coast_match import CATALOG, SETTINGS, measure_landmarks
@@ -347,8 +347,8 @@ def coverage(rows, method):
     return (sum(c["inside"] for c in counts) / sum(c["groups"] for c in counts)) if counts else None
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None, *, prog=None):
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     forecast = commands.add_parser("forecast", help="freeze predictions from an earlier restricted-trial report")
     forecast.add_argument("--trial", type=Path, required=True)
@@ -366,13 +366,13 @@ def main():
     evaluate.add_argument("--catalog", type=Path, default=CATALOG)
     for command in (forecast, evaluate):
         command.add_argument("--output", type=Path, required=True)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         output = args.output.expanduser().resolve()
         if output.exists() or (args.action == "score" and output.is_relative_to(args.archive.expanduser().resolve())):
             raise ValueError("choose a new output file outside the archive")
         if args.action == "forecast":
-            load_dotenv()
+            load_dotenv(find_dotenv(usecwd=True) if prog else None)
             location = tuple(float(os.environ[k]) for k in ("STATION_LAT", "STATION_LON", "STATION_ALT"))
             result = issue(args.trial, args.first_origin, args.origins, args.cadence_hours, location)
         else:

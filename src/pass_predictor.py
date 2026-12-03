@@ -1,9 +1,11 @@
+import argparse
 import os
+from pathlib import Path
 
-from dotenv import load_dotenv
+from dotenv import find_dotenv, load_dotenv
 from skyfield.api import load, wgs84
 
-from .omm import load_satellites
+from .omm import OMM_FILE_PATH, SATELLITE_NAMES, load_satellites
 
 SATELLITE_NAME = "METEOR-M2 4"
 ELEVATION_DEGREES = 30.0
@@ -47,20 +49,29 @@ def predict_next_pass(satellite, station, start_time, end_time, altitude_degrees
     return None
 
 
-def main():
-    load_dotenv()
-    lat = float(os.environ["STATION_LAT"])
-    lon = float(os.environ["STATION_LON"])
-    elev = float(os.environ["STATION_ALT"])
-    station = wgs84.latlon(lat, lon, elev)
+def main(argv=None, *, prog=None):
+    parser = argparse.ArgumentParser(
+        prog=prog, description="Predict the next contact using the station coordinates in .env."
+    )
+    parser.add_argument("--orbit", type=Path, default=Path("latest_omms.json") if prog else OMM_FILE_PATH)
+    parser.add_argument("--satellite", choices=sorted(SATELLITE_NAMES), default=SATELLITE_NAME)
+    args = parser.parse_args(argv)
+    load_dotenv(find_dotenv(usecwd=True) if prog else None)
+    try:
+        lat = float(os.environ["STATION_LAT"])
+        lon = float(os.environ["STATION_LON"])
+        elev = float(os.environ["STATION_ALT"])
+        station = wgs84.latlon(lat, lon, elev)
 
-    ts = load.timescale(builtin=True)
-    start_time = ts.now()
-    end_time = start_time + SEARCH_DAYS
+        ts = load.timescale(builtin=True)
+        start_time = ts.now()
+        end_time = start_time + SEARCH_DAYS
 
-    satellite = load_satellites()[SATELLITE_NAME]
+        satellite = load_satellites(args.orbit)[args.satellite]
+    except (KeyError, ValueError, OSError) as exc:
+        parser.exit(1, f"Cannot predict pass: {exc}\n")
     observation = predict_next_pass(satellite, station, start_time, end_time, ELEVATION_DEGREES, PREP_TIME_MINUTES)
-    print(SATELLITE_NAME)
+    print(args.satellite)
     if observation is None:
         print("No complete qualifying pass found within the time range")
     else:

@@ -18,14 +18,20 @@ class IdentityConflict(ValueError):
     """Available identity labels contradict one another."""
 
 
+def satellite_number(name):
+    return SOURCE_IDS.get(re.sub(r"[^A-Z0-9]", "", str(name).upper()))
+
+
 def check_identity(
     norad: int,
     product: dict[str, Any],
     metadata: dict[str, Any],
     dataset: dict[str, Any],
     telemetry: list[Any],
+    *,
+    native_satdump: bool = False,
 ) -> IdentityCheck:
-    evidence = {"folder": norad}
+    evidence = {} if native_satdump else {"folder": norad}
     issues = []
     conflict = norad not in SUPPORTED_NORADS
     if conflict:
@@ -36,7 +42,7 @@ def check_identity(
         evidence["metadata"] = meta_id
     elif isinstance(meta_id, str) and meta_id.isdigit():
         evidence["metadata"] = int(meta_id)
-    else:
+    elif not native_satdump or meta_id is not None:
         issues.append("metadata norad_id missing or invalid")
 
     tle = product.get("projection_cfg", {}).get("tle") or {}
@@ -48,11 +54,11 @@ def check_identity(
             issues.append(f"TLE {key} identity missing or invalid")
 
     for label, name in (("product_source", product.get("product_source")), ("dataset", dataset.get("satellite"))):
-        if name is None and label == "dataset":
+        if name is None and label == "dataset" and not native_satdump:
             continue  # optional corroborating evidence
-        normalized = re.sub(r"[^A-Z0-9]", "", str(name).upper())
-        if normalized in SOURCE_IDS:
-            evidence[label] = SOURCE_IDS[normalized]
+        identified = satellite_number(name)
+        if identified is not None:
+            evidence[label] = identified
         else:
             issues.append(f"{label} name missing or unrecognized: {name!r}")
 
@@ -75,6 +81,6 @@ def check_identity(
     for source, value in evidence.items():
         if value != norad:
             conflict = True
-            issues.append(f"{source} NORAD {value} disagrees with folder NORAD {norad}")
+            issues.append(f"{source} NORAD {value} disagrees with expected NORAD {norad}")
     status = "conflict" if conflict else ("incomplete" if issues else "consistent")
     return IdentityCheck(status, evidence, tuple(issues), counts)

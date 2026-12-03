@@ -1,17 +1,19 @@
 import json
 from itertools import pairwise
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import cv2
 import numpy as np
 
 from .dataset_audit import fingerprint
+from .project_files import DATA_ROOT
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from .geometry import MapPredictor
 
-DEFAULT_MAP = Path(__file__).resolve().parent.parent / "assets" / "ne_10m_coastline.npz"
+DEFAULT_MAP = DATA_ROOT / "assets" / "ne_10m_coastline.npz"
 
 
 def load_coastline(path: Path = DEFAULT_MAP) -> tuple[list[np.ndarray], dict[str, Any]]:

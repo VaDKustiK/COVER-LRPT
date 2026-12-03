@@ -1,0 +1,12 @@
+[Unit]
+Description=COVER-LRPT offline station worker
+
+[Service]
+Type=simple
+WorkingDirectory=%h/COVER-LRPT
+ExecStart=%h/COVER-LRPT/.venv/bin/cover-lrpt start
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target

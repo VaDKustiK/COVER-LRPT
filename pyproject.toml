@@ -1,7 +1,7 @@
 [project]
-name = "template"
+name = "cover-lrpt"
 version = "0.1.0"
-description = "Add your description here"
+description = "Offline METEOR LRPT pass prediction and image-based orbit refinement"
 requires-python = ">=3.14"
 dependencies = [
     "cbor2>=6.1.5",
@@ -11,6 +11,24 @@ dependencies = [
     "requests>=2.34.2",
     "skyfield>=1.55",
 ]
+
+[project.scripts]
+cover-lrpt = "cover_lrpt.cli:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["cover_lrpt", "cover_lrpt.assets"]
+package-dir = {cover_lrpt = "src", "cover_lrpt.assets" = "assets"}
+include-package-data = false
+
+[tool.setuptools.package-data]
+"cover_lrpt.assets" = ["ne_10m_coastline.json", "ne_10m_coastline.npz"]
+
+[tool.setuptools.data-files]
+"share/cover-lrpt" = ["coastal_landmarks.json", "dataset_policy.json", ".env.example", "cover-lrpt.service"]
 
 [dependency-groups]
 dev = [
