@@ -210,7 +210,7 @@ def reviewed_evidence(passes):
     }
 
 
-def run(archive, manifest, paths, orbit, allow_nonstandard):
+def run(archive, manifest, paths, orbit):
     data = json.loads(manifest.read_bytes())
     dev = sorted((r for r in data["passes"] if r["selected_group"] == "dev"), key=lambda r: aos_from_folder(r["name"]))
     names = {r["name"] for r in dev}
@@ -245,7 +245,7 @@ def run(archive, manifest, paths, orbit, allow_nonstandard):
             if any(row["files"].get(k) != v for k, v in inputs.items()):
                 raise ValueError(f"unverified input for {p.name}")
             if sat is None:
-                sat, source = select_orbit(p, orbit, allow_nonstandard=allow_nonstandard)
+                sat, source = select_orbit(p, orbit)
                 if sat.epoch.utc_datetime().timestamp() > p.aos:
                     raise ValueError("seed epoch must precede the first development pass")
             model = MapPredictor(sat, observation_times(p, "fitted"), Scanner.from_pass(p))
@@ -292,17 +292,14 @@ def main(argv=None, *, prog=None):
     parser.add_argument(
         "--picks", action="append", type=Path, default=[], help="two review sheets, primary reader first"
     )
-    parser.add_argument(
-        "--orbit", required=True, help="embedded (first pass per satellite only), or a local OMM JSON file"
-    )
-    parser.add_argument("--allow-nonstandard-tle", action="store_true")
+    parser.add_argument("--orbit", required=True, help="local OMM JSON file for the selected satellite")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args(argv)
     archive, output = (p.expanduser().resolve() for p in (args.archive, args.output))
     try:
         if output.exists() or output.is_relative_to(archive):
             raise ValueError("choose a new report file outside the archive")
-        report = run(archive, args.manifest, args.picks, args.orbit, args.allow_nonstandard_tle)
+        report = run(archive, args.manifest, args.picks, args.orbit)
         payload = json_bytes(report)
         output.parent.mkdir(parents=True, exist_ok=True)
         with output.open("xb") as f:

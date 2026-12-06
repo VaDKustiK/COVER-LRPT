@@ -343,7 +343,7 @@ def analyze_pass(p, satellite, groups):
     }
 
 
-def run(archive, manifest, picks, output, orbit, allow_nonstandard):
+def run(archive, manifest, picks, output, orbit):
     archive, output = archive.expanduser().resolve(), output.expanduser().resolve()
     if output.is_relative_to(archive) or output.exists():
         raise ValueError("choose a new report file outside the archive")
@@ -388,7 +388,7 @@ def run(archive, manifest, picks, output, orbit, allow_nonstandard):
             for reader, sheets in readers
             if p.name in sheets
         }
-        sat, source = select_orbit(p, orbit, allow_nonstandard=allow_nonstandard)
+        sat, source = select_orbit(p, orbit)
         report["passes"].append(
             {"name": p.name, "norad": p.norad, "orbit": source, "inputs": inputs, **analyze_pass(p, sat, groups)}
         )
@@ -406,12 +406,11 @@ def main(argv=None, *, prog=None):
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, required=True, help="dataset audit selected-pass manifest")
     parser.add_argument("--picks", type=Path, action="append", default=[], help="one raw-first JSON sheet per reader")
-    parser.add_argument("--orbit", required=True, help="embedded or a local OMM JSON file")
-    parser.add_argument("--allow-nonstandard-tle", action="store_true")
+    parser.add_argument("--orbit", required=True, help="local OMM JSON file for the selected satellite")
     parser.add_argument("--output", type=Path, required=True, help="new local JSON report")
     args = parser.parse_args(argv)
     try:
-        report = run(args.archive, args.manifest, args.picks, args.output, args.orbit, args.allow_nonstandard_tle)
+        report = run(args.archive, args.manifest, args.picks, args.output, args.orbit)
     except (ValueError, OSError, KeyError, TypeError) as exc:
         parser.exit(1, f"Study failed: {exc}\n")
     print(f"Recorded {len(report['passes'])} development passes in {args.output}")

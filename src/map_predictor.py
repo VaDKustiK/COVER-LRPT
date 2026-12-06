@@ -168,10 +168,9 @@ def sensitivity_report(model: MapPredictor, p: PassData) -> dict[str, Any]:
 def build_prediction(
     folder: Path,
     *,
-    orbit: str,
+    orbit: str | Path,
     timing: str,
     output: Path,
-    allow_nonstandard: bool = False,
     coastline: Path = DEFAULT_MAP,
     landmarks: Path | None = None,
     time_offset_s: float = 0,
@@ -195,7 +194,7 @@ def build_prediction(
     usable = p.usable_lines((2,))
     if not usable.any():
         raise ValueError("no usable channel-2 rows")
-    satellite, orbit_record = select_orbit(p, orbit, allow_nonstandard=allow_nonstandard)
+    satellite, orbit_record = select_orbit(p, orbit)
     scanner = Scanner.from_pass(p)
     scanner = replace(
         scanner,
@@ -247,7 +246,6 @@ def build_prediction(
             "no DEM or atmospheric refraction",
             "row state interpolation between adjacent finite rows",
             "attitude offsets uncalibrated",
-            "decoder TLE is not the missing recording OMM",
             "no orbit correction performed",
         ],
     }
@@ -283,9 +281,8 @@ def build_prediction(
 def main(argv=None, *, prog=None) -> int:
     parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument("pass_folder", type=Path)
-    parser.add_argument("--orbit", required=True, help="embedded, or an explicit local OMM JSON path")
+    parser.add_argument("--orbit", required=True, help="local OMM JSON file for the selected satellite")
     parser.add_argument("--timing", required=True, choices=("fitted", "satdump"))
-    parser.add_argument("--allow-nonstandard-tle", action="store_true")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--coastline", type=Path, default=DEFAULT_MAP)
     parser.add_argument("--landmarks", type=Path)
@@ -297,7 +294,6 @@ def main(argv=None, *, prog=None) -> int:
     parser.add_argument("--sensitivity", action="store_true")
     args = vars(parser.parse_args(argv))
     folder = args.pop("pass_folder")
-    args["allow_nonstandard"] = args.pop("allow_nonstandard_tle")
     try:
         report = build_prediction(folder, **args)
         print(

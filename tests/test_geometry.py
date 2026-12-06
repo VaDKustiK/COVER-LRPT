@@ -6,7 +6,7 @@ import cbor2
 import numpy as np
 import pytest
 from sgp4.api import jday
-from skyfield.api import EarthSatellite, wgs84
+from skyfield.api import wgs84
 from skyfield.sgp4lib import TEME_to_ITRF
 
 from src.geometry import (
@@ -21,7 +21,7 @@ from src.geometry import (
     timescale,
     viewing_direction,
 )
-from src.geometry_orbit import select_orbit, tle_fields
+from src.geometry_orbit import select_orbit
 from src.map_predictor import build_prediction, landmark_report, sensitivity_report
 from src.pass_loader import load_pass
 from src.reference_map import load_coastline, render_coastline
@@ -40,8 +40,8 @@ def geometry_pass(decoded_pass):
 
 
 @pytest.fixture
-def model(geometry_pass):
-    sat, _ = select_orbit(geometry_pass, "embedded", allow_nonstandard=True)
+def model(geometry_pass, omm_file):
+    sat, _ = select_orbit(geometry_pass, omm_file)
     return MapPredictor(sat, observation_times(geometry_pass, "fitted"), Scanner.from_pass(geometry_pass))
 
 
@@ -89,21 +89,21 @@ def test_scan_direction_and_boresight():
     np.testing.assert_allclose(viewing_direction(p, v, 1568, replace(scanner, invert_scan=True)), left)
 
 
-def test_orbit_parsing_is_explicit_and_matches_omm(geometry_pass):
-    with pytest.raises(ValueError, match="checksum"):
-        select_orbit(geometry_pass, "embedded")
-    sat, record = select_orbit(geometry_pass, "embedded", allow_nonstandard=True)
-    assert not record["checksum_valid"]
-    fields = tle_fields(geometry_pass.tle, geometry_pass.norad)
-    reconstructed = EarthSatellite.from_omm(timescale(), fields)
-    ts = timescale()
-    t = ts.utc(2026, 10, [6, 9, 11])
-    np.testing.assert_allclose(sat.at(t).position.km, reconstructed.at(t).position.km, atol=1e-5, rtol=0)
+def test_omm_source_is_required_and_fingerprinted(geometry_pass, omm_file, tmp_path):
+    from src.dataset_audit import fingerprint
+
+    _, record = select_orbit(geometry_pass, omm_file)
+    assert record["source"] == "explicit_local_omm"
+    assert record["fingerprint"] == fingerprint(omm_file)
     assert record["availability_time_utc"] is None
+    wrong_format = tmp_path / "old-elements.txt"
+    wrong_format.write_text("1 57166U ...\n2 57166 ...\n")
+    with pytest.raises(ValueError, match="OMM JSON"):
+        select_orbit(geometry_pass, wrong_format)
 
 
-def test_omm_identity_and_frame_rejected(geometry_pass, tmp_path):
-    fields = tle_fields(geometry_pass.tle, geometry_pass.norad)
+def test_omm_identity_and_frame_rejected(geometry_pass, tmp_path, omm_file):
+    fields = json.loads(omm_file.read_bytes())
     path = tmp_path / "orbit.json"
     path.write_text(json.dumps([fields]))
     sat, _ = select_orbit(geometry_pass, str(path))
@@ -174,8 +174,8 @@ def test_inverse_near_timed_run_boundaries(model):
     np.testing.assert_allclose(wide.geo_to_pixel(lat, lon), np.column_stack((x, y)), atol=1e-4)
 
 
-def test_dateline_and_polar_inverse(geometry_pass):
-    sat, _ = select_orbit(geometry_pass, "embedded", allow_nonstandard=True)
+def test_dateline_and_polar_inverse(geometry_pass, omm_file):
+    sat, _ = select_orbit(geometry_pass, omm_file)
     ts = timescale()
     start = ts.utc(2026, 10, 11).utc_datetime().timestamp()
     # Select orbit samples by location without using the inverse as reference.
@@ -233,15 +233,15 @@ def test_sensitivity_records_confounding(model, geometry_pass):
     assert abs(report["normalized_derivative_cosines"][0][4]) > 0.9
 
 
-def test_cli_workflow_preserves_archive_and_refuses_overwrite(geometry_pass, tmp_path):
+def test_cli_workflow_preserves_archive_and_refuses_overwrite(geometry_pass, tmp_path, omm_file):
     folder = geometry_pass.product_dir.parents[1]
     output = tmp_path / "results"
     before = {str(p): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
-    report = build_prediction(folder, orbit="embedded", timing="fitted", output=output, allow_nonstandard=True)
+    report = build_prediction(folder, orbit=omm_file, timing="fitted", output=output)
     assert report["shape"] == [160, 16]
     assert {p.name for p in output.iterdir()} == {"report.json", "geometry.npz", "overlay.png", "coastline.png"}
     assert before == {str(p): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
     with pytest.raises(FileExistsError):
-        build_prediction(folder, orbit="embedded", timing="fitted", output=output, allow_nonstandard=True)
+        build_prediction(folder, orbit=omm_file, timing="fitted", output=output)
     with pytest.raises(ValueError, match="archive"):
-        build_prediction(folder, orbit="embedded", timing="fitted", output=folder / "result")
+        build_prediction(folder, orbit=omm_file, timing="fitted", output=folder / "result")

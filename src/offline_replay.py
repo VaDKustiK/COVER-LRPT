@@ -58,6 +58,14 @@ def contacts(sat, station, start, end):
     return events
 
 
+def replay_satellite(seed_record, norad):
+    if seed_record.get("source") != "explicit_local_omm":
+        raise ValueError("rebuild the trial and forecasts with an explicit local OMM before propagating this seed")
+    fields = seed_record["interpreted_omm_fields"]
+    validate_fields(fields, norad)
+    return EarthSatellite.from_omm(timescale(), fields)
+
+
 def issue(trial_path, first_origin, origins, cadence_hours, location):
     trial = read(trial_path)
     if trial.get("operational_update") is not False or not trial["satellites"]:
@@ -72,9 +80,7 @@ def issue(trial_path, first_origin, origins, cadence_hours, location):
     states = {}
     forecasts = []
     for key, group in sorted(trial["satellites"].items()):
-        seed = group["seed"]["interpreted_omm_fields"]
-        validate_fields(seed, int(key))
-        sat = EarthSatellite.from_omm(timescale(), seed)
+        sat = replay_satellite(group["seed"], int(key))
         epoch = sat.epoch.utc_datetime().timestamp()
         passes = group["passes"]
         names = [p["pass_name"] for p in passes]
@@ -239,7 +245,7 @@ def observation(folder, state, include_image, catalog):
         except (OSError, ValueError, KeyError, EOFError, TypeError) as exc:
             record["image"] = {"status": "unusable_image", "detail": str(exc)}
             return record, tags
-        sat = EarthSatellite.from_omm(timescale(), state["seed"]["interpreted_omm_fields"])
+        sat = replay_satellite(state["seed"], p.norad)
         model = MapPredictor(sat, observation_times(p, "fitted"), scanner)
         record["image"] = image_score(p, model, state["clock_s"], catalog)
     return record, tags

@@ -9,6 +9,33 @@ PASS_NAME = "1791705353_20261011T075553Z_57166"
 
 
 @pytest.fixture
+def omm_file(tmp_path):
+    """A GP/OMM seed for the fixture pass, supplied independently of SatDump."""
+    record = {
+        "OBJECT_NAME": "METEOR-M2 3",
+        "OBJECT_ID": "2023-091A",
+        "NORAD_CAT_ID": 57166,
+        "EPOCH": "2026-10-06T07:45:38.183904",
+        "MEAN_MOTION": 14.24053284,
+        "ECCENTRICITY": 0.0003277,
+        "INCLINATION": 98.59720,
+        "RA_OF_ASC_NODE": 325.6356,
+        "ARG_OF_PERICENTER": 211.4473,
+        "MEAN_ANOMALY": 148.6509,
+        "BSTAR": 0.000012472,
+        "MEAN_MOTION_DOT": -0.00000014,
+        "MEAN_MOTION_DDOT": 0.0,
+        "EPHEMERIS_TYPE": 0,
+        "CLASSIFICATION_TYPE": "U",
+        "ELEMENT_SET_NO": 999,
+        "REV_AT_EPOCH": 16941,
+    }
+    path = tmp_path / "orbit-fixture.json"
+    path.write_text(json.dumps(record))
+    return path
+
+
+@pytest.fixture
 def decoded_pass(tmp_path):
     """Small synthetic decoded product: useful pixels, known identity, and holes."""
     folder = tmp_path / "archive" / PASS_NAME
@@ -35,10 +62,6 @@ def decoded_pass(tmp_path):
             "interpolate_timestamps": 8,
             "image_width": 16,
             "timestamp_offset": 1.0,
-            "tle": {
-                "line1": "1 57166U 23091A   26279.32335861 -.00000014 000000-0  12472-4 0  999C",
-                "line2": "2 57166 98.59720 325.6356 0003277 211.4473 148.6509 14.2405328416941C",
-            },
         },
         "images": descriptors,
     }

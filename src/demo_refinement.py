@@ -7,7 +7,6 @@ from pathlib import Path
 
 import cbor2
 import numpy as np
-from sgp4.exporter import export_tle
 from skyfield.api import EarthSatellite, wgs84
 
 from .dataset_audit import json_bytes
@@ -46,7 +45,6 @@ def synthetic_seed(number, node, name):
 def templates(root, seed):
     """Place ideal scans around the highest geometric pass on each of three prescribed days."""
     sat = EarthSatellite.from_omm(timescale(), seed)
-    line1, line2 = export_tle(sat.model)
     site = wgs84.latlon(*SITE)
     folders = []
     for day in (1, 2, 5):
@@ -62,7 +60,6 @@ def templates(root, seed):
             "scan_angle": 110.1,
             "interpolate_timestamps": 8,
             "timestamps": (anchor + np.arange(620) * NOMINAL_PERIOD_S).tolist(),
-            "tle": {"line1": line1, "line2": line2},
         }
         channel = {
             "abs_index": 1,

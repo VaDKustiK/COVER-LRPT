@@ -11,9 +11,9 @@ from src.pass_loader import load_pass
 from src.timing import aos_from_folder
 
 
-def test_forecast_freezes_earlier_state_and_uses_real_leads(decoded_pass, tmp_path):
+def test_forecast_freezes_earlier_state_and_uses_real_leads(decoded_pass, tmp_path, omm_file):
     p = load_pass(decoded_pass)
-    _, seed = select_orbit(p, "embedded", allow_nonstandard=True)
+    _, seed = select_orbit(p, omm_file)
     trial = tmp_path / "trial.json"
     trial.write_bytes(
         json_bytes(
@@ -50,6 +50,12 @@ def test_forecast_freezes_earlier_state_and_uses_real_leads(decoded_pass, tmp_pa
     assert [e["peak"] for e in report["forecasts"][2]["contacts"]] == [
         e["peak"] for e in report["forecasts"][3]["contacts"]
     ]
+
+    old = json.loads(trial.read_bytes())
+    old["satellites"]["57166"]["seed"]["source"] = "embedded_decoder_tle"
+    trial.write_bytes(json_bytes(old))
+    with pytest.raises(ValueError, match="explicit local OMM"):
+        issue(trial, origin, 1, 48, (50, 10, 0))
 
 
 def test_score_keeps_failures_ignores_future_elements_and_obeys_boundaries(decoded_pass, tmp_path):

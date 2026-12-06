@@ -89,6 +89,7 @@ def generate(folders, orbit, output, rate, clock, roll):
                 shutil.copyfile(folder / rel, dest / rel)
         descriptor = p.channel_metadata[2]
         product = read_product(p.product_dir / "product.cbor")
+        product["projection_cfg"].pop("tle", None)
         product["images"] = [descriptor]
         (product_dir / "product.cbor").write_bytes(cbor2.dumps(product))
         png = within(product_dir, descriptor["file"])

@@ -9,7 +9,6 @@ import pytest
 
 from src import station
 from src.dataset_audit import input_files
-from src.geometry_orbit import select_orbit
 from src.pass_loader import load_pass
 from src.satdump import GP_COLUMNS, recording_anchor
 
@@ -37,14 +36,13 @@ def test_native_discovery_timing_identity_and_original_image(decoded_pass, tmp_p
     assert conflict.identity and conflict.identity.status == "conflict"
 
 
-def test_satdump_settings_and_feed_follow_active_revision(decoded_pass, tmp_path):
+def test_satdump_settings_and_feed_follow_active_revision(decoded_pass, tmp_path, omm_file):
     config = tmp_path / ".env"
     config.write_text(
         'STATION_ARCHIVE="live folder"\nSTATION_ARCHIVE_LAYOUT=satdump\nSTATION_DATABASE="station data/db"\n'
         "STATION_LAT=54\nSTATION_LON=25\nSTATION_ALT=0\n"
     )
-    _, source = select_orbit(load_pass(decoded_pass), "embedded", allow_nonstandard=True)
-    seed = source["interpreted_omm_fields"]
+    seed = json.loads(omm_file.read_bytes())
     seedfile = tmp_path / "seed.json"
     seedfile.write_text(json.dumps([seed, seed | {"NORAD_CAT_ID": 59051}]))
     cmd = [sys.executable, "-m", "src.station", "--env-file", str(config)]

@@ -1,3 +1,4 @@
+import json
 import sqlite3
 
 import numpy as np
@@ -89,28 +90,28 @@ def test_repaired_and_legacy_passes_do_not_enter_fit(tmp_path):
     db.close()
 
 
-def test_simulation_evaluator_is_separate_from_decoded_images(decoded_pass, tmp_path):
+def test_simulation_evaluator_is_separate_from_decoded_images(decoded_pass, tmp_path, omm_file):
     import cbor2
     import cv2
 
     from src.dataset_audit import json_bytes
-    from src.geometry_orbit import select_orbit
-    from src.pass_loader import SATDUMP_SUBDIR, load_pass
+    from src.pass_loader import SATDUMP_SUBDIR
     from src.simulate_pass import check, generate
 
     cbor = decoded_pass / SATDUMP_SUBDIR / "product.cbor"
     data = cbor2.loads(cbor.read_bytes())
     data["projection_cfg"].update(type="normal_single_line", scan_angle=100)
+    data["projection_cfg"]["tle"] = {"line1": "obsolete", "line2": "obsolete"}
     data["images"][0]["transform"].update(bx=0, by=0)
     cbor.write_bytes(cbor2.dumps(data))
-    _, source = select_orbit(load_pass(decoded_pass), "embedded", allow_nonstandard=True)
-    fields = source["interpreted_omm_fields"]
+    fields = json.loads(omm_file.read_bytes())
     seed = tmp_path / "seed.json"
     seed.write_bytes(json_bytes(fields))
     out = tmp_path / "experiment"
     delta = 0.000075
     generate([decoded_pass], seed, out, delta, 0, 0)
     png = out / "products" / decoded_pass.name / SATDUMP_SUBDIR / "MSU-MR-2.png"
+    assert "tle" not in cbor2.loads((png.parent / "product.cbor").read_bytes())["projection_cfg"]
     rendered = cv2.imread(str(png), cv2.IMREAD_UNCHANGED)
     assert rendered is not None and rendered.shape == (160, 16)
     assert not (out / "products" / "truth.json").exists()

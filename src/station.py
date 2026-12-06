@@ -23,6 +23,7 @@ from .dataset_audit import fingerprint, implementation_record, input_files, orbi
 from .geometry import MapPredictor, Scanner, observation_times, timescale
 from .geometry_orbit import validate_fields
 from .identity import SUPPORTED_NORADS
+from .omm import orbit_from, parse_omm_records
 from .pass_loader import load_pass
 from .pass_predictor import predict_next_pass
 from .satdump import LIVE_FOLDER, decoded_directory, kepler_csv, live_norad, recording_anchor
@@ -119,17 +120,9 @@ def checked_satellite(fields, norad, now, *, require_csv=False):
     return satellite
 
 
-def orbit_from(records, norad):
-    matches = [r for r in records if float(r["NORAD_CAT_ID"]) == norad]
-    if len(matches) != 1:
-        raise ValueError(f"expected exactly one OMM for {norad}")
-    return matches[0]
-
-
 def read_omms(path):
     data = path.read_bytes()
-    records = json.loads(data)
-    return (records if isinstance(records, list) else [records]), hashlib.sha256(data).hexdigest()
+    return parse_omm_records(data), hashlib.sha256(data).hexdigest()
 
 
 def connect(path, create=False):

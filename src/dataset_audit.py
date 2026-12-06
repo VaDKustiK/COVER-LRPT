@@ -6,7 +6,7 @@ import subprocess
 import sys
 from collections import Counter
 from dataclasses import asdict
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any
@@ -59,33 +59,10 @@ def load_selection(path: Path, roles: dict[str, str]) -> dict[str, str]:
 
 
 def orbit_record(p: PassData) -> dict[str, Any]:
-    record: dict[str, Any] = {
+    return {
         "recording_omm_snapshot_id": p.metadata.get("omm_snapshot_id"),
         "recording_omm_resolution": "not_resolved_from_this_archive",
-        "decoder_version": None,
-        "decoder_orbit_source": "product.cbor projection_cfg.tle",
-        "decoder_orbit_availability_time_utc": None,
-        "tle": list(p.tle) if p.tle else None,
-        "epoch_utc": None,
-        "age_at_recording_anchor_days": None,
-        "checksum_status": [],
     }
-    if p.tle:
-        try:
-            yy = int(p.tle[0][18:20])
-            year = 1900 + yy if yy >= 57 else 2000 + yy
-            epoch = datetime(year, 1, 1, tzinfo=UTC) + timedelta(days=float(p.tle[0][20:32]) - 1)
-            record["epoch_utc"] = epoch.isoformat()
-            record["age_at_recording_anchor_days"] = (p.aos - epoch.timestamp()) / 86400
-        except ValueError, OverflowError:
-            record["epoch_parse_error"] = True
-        for line in p.tle:
-            if len(line) != 69 or not line[-1].isdigit():
-                record["checksum_status"].append("nonstandard")
-            else:
-                total = sum(int(c) if c.isdigit() else int(c == "-") for c in line[:68])
-                record["checksum_status"].append("valid" if total % 10 == int(line[-1]) else "invalid")
-    return record
 
 
 def timing_record(p: PassData) -> dict[str, Any]:
@@ -213,8 +190,6 @@ def build_audit(root: Path, selection_path: Path, policy_path: Path) -> tuple[di
                     reasons.append("identity_not_consistent")
                 if p.status not in policy["accepted_timing_statuses"]:
                     reasons.append("timing_not_accepted")
-                if row["orbit"]["epoch_utc"] is None:
-                    reasons.append("decoder_orbit_epoch_unavailable")
                 if not set(policy["required_channels"]) <= p.images.keys():
                     reasons.append("required_images_not_loaded")
                 elif not p.usable_lines(policy["required_channels"]).any():
@@ -225,7 +200,7 @@ def build_audit(root: Path, selection_path: Path, policy_path: Path) -> tuple[di
                         "role": policy["selection_roles"][selection[name]],
                         "admitted_for": policy["allowed_use"] if not reasons else None,
                         "exclusion_reasons": reasons,
-                        "projection_cfg": {k: v for k, v in p.cfg.items() if k != "tle"},
+                        "projection_cfg": p.cfg,
                         "channel_metadata": p.channel_metadata,
                         "images": {
                             ch: {"shape": list(img.shape), "dtype": str(img.dtype)} for ch, img in p.images.items()

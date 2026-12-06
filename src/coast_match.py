@@ -162,12 +162,12 @@ def measure_landmarks(p, model, catalog):
     return points, meta, ll
 
 
-def match_pass(folder, orbit, catalog=CATALOG, allow_nonstandard=False):
+def match_pass(folder, orbit, catalog=CATALOG):
     folder = folder.expanduser().resolve()
     p = load_pass(folder, channels=(2,))
     if not p.identity or p.identity.status != "consistent" or p.status != "ok" or 2 not in p.images:
         raise ValueError("matching requires consistent identity, ok timing and channel 2")
-    sat, source = select_orbit(p, orbit, allow_nonstandard=allow_nonstandard)
+    sat, source = select_orbit(p, orbit)
     model = MapPredictor(sat, observation_times(p, "fitted"), Scanner.from_pass(p))
     points, meta, _ = measure_landmarks(p, model, catalog)
     provenance = implementation_record()
@@ -192,8 +192,7 @@ def match_pass(folder, orbit, catalog=CATALOG, allow_nonstandard=False):
 def main(argv=None, *, prog=None):
     parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument("pass_folder", type=Path)
-    parser.add_argument("--orbit", required=True, help="local OMM JSON file or embedded")
-    parser.add_argument("--allow-nonstandard-tle", action="store_true")
+    parser.add_argument("--orbit", required=True, help="local OMM JSON file for the selected satellite")
     parser.add_argument("--catalog", type=Path, default=CATALOG)
     parser.add_argument("--output", required=True, type=Path, help="new JSON file outside the archive")
     args = parser.parse_args(argv)
@@ -201,7 +200,7 @@ def main(argv=None, *, prog=None):
     try:
         if output.exists() or output.is_relative_to(args.pass_folder.expanduser().resolve().parent):
             raise ValueError("choose a new output file outside the archive")
-        report = match_pass(args.pass_folder, args.orbit, args.catalog, args.allow_nonstandard_tle)
+        report = match_pass(args.pass_folder, args.orbit, args.catalog)
         data = json_bytes(report)
         output.parent.mkdir(parents=True, exist_ok=True)
         with output.open("xb") as f:

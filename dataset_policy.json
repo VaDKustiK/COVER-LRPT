@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "policy_id": "decoded-inputs-v1",
-  "documented_on": "2026-11-15",
+  "policy_id": "decoded-inputs-v2",
+  "documented_on": "2026-12-05",
   "selection_roles": {
     "dev": "development",
     "hard": "stress_development",

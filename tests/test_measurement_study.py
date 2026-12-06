@@ -94,7 +94,7 @@ def test_annotation_provenance_and_missing_pixels(tmp_path):
     assert compare_readers({"A": first, "B": second})[0]["mean_difference_xy_px"] == [1, 0]
 
 
-def test_offline_study_uses_only_dev_and_refuses_changed_inputs(decoded_pass, tmp_path):
+def test_offline_study_uses_only_dev_and_refuses_changed_inputs(decoded_pass, tmp_path, omm_file):
     path = decoded_pass / "satdump_output/MSU-MR/product.cbor"
     product = cbor2.loads(path.read_bytes())
     product["projection_cfg"].update(type="normal_single_line", scan_angle=110.1, interpolate_timestamps_scantime=0.2)
@@ -117,8 +117,8 @@ def test_offline_study_uses_only_dev_and_refuses_changed_inputs(decoded_pass, tm
     out = tmp_path / "result.json"
     args = (decoded_pass.parent, manifest, [])
     with pytest.raises(ValueError, match="outside"):
-        run(*args, decoded_pass / "unsafe.json", "embedded", True)
-    report = run(*args, out, "embedded", True)
+        run(*args, decoded_pass / "unsafe.json", omm_file)
+    report = run(*args, out, omm_file)
     assert json.loads(out.read_bytes()) == report
     assert report["map"]["asset"] == fingerprint(DEFAULT_MAP)
     assert len(report["passes"]) == 1
@@ -132,10 +132,10 @@ def test_offline_study_uses_only_dev_and_refuses_changed_inputs(decoded_pass, tm
     assert check["max_forward_difference_px"] < 1e-4
     assert row["timing"]["centered_nonincreasing_adjacent_rows"] > 0
     with pytest.raises(ValueError, match="new report"):
-        run(*args, out, "embedded", True)
+        run(*args, out, omm_file)
     path.write_bytes(path.read_bytes() + b"x")
     with pytest.raises(ValueError, match="inputs changed"):
-        run(*args, tmp_path / "new.json", "embedded", True)
+        run(*args, tmp_path / "new.json", omm_file)
 
 
 def test_coverage_and_pair_scatter_use_actual_time_and_supported_picks():

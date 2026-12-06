@@ -45,14 +45,6 @@ def check_identity(
     elif not native_satdump or meta_id is not None:
         issues.append("metadata norad_id missing or invalid")
 
-    tle = product.get("projection_cfg", {}).get("tle") or {}
-    for key in ("line1", "line2"):
-        line = tle.get(key, "")
-        if isinstance(line, str) and line.startswith(key[-1] + " ") and line[2:7].strip().isdigit():
-            evidence[f"tle_{key}"] = int(line[2:7])
-        else:
-            issues.append(f"TLE {key} identity missing or invalid")
-
     for label, name in (("product_source", product.get("product_source")), ("dataset", dataset.get("satellite"))):
         if name is None and label == "dataset" and not native_satdump:
             continue  # optional corroborating evidence

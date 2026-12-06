@@ -9,12 +9,11 @@ from dataclasses import replace
 import pytest
 
 from src import station
-from src.geometry_orbit import select_orbit
-from src.pass_loader import SATDUMP_SUBDIR, load_pass
+from src.pass_loader import SATDUMP_SUBDIR
 
 
 @pytest.fixture
-def site(decoded_pass, tmp_path):
+def site(decoded_pass, tmp_path, omm_file):
     path = tmp_path / ".env"
     path.write_text(
         "STATION_ARCHIVE=archive\nSTATION_ARCHIVE_LAYOUT=rosarp\nSTATION_DATABASE=state/db\n"
@@ -22,8 +21,7 @@ def site(decoded_pass, tmp_path):
         "STATION_SETTLE_SECONDS=0\nSTATION_INTERVAL_HOURS_59051=72\n"
     )
     cfg = station.Config.read(path)
-    _, source = select_orbit(load_pass(decoded_pass), "embedded", allow_nonstandard=True)
-    fields = source["interpreted_omm_fields"]
+    fields = json.loads(omm_file.read_bytes())
     seeds = [fields, fields | {"NORAD_CAT_ID": 59051}]
     with closing(station.connect(cfg.database, create=True)) as db:
         station.initialize(db, seeds, "fixture", time.time())

@@ -41,7 +41,6 @@ class PassData:
     status: str  # ok / partial / multi_segment / no_timing
     times: np.ndarray
     images: dict[int, np.ndarray] = field(default_factory=dict)
-    tle: tuple[str, str] | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     raw_timestamps: np.ndarray = field(default_factory=lambda: np.array([], dtype=float))
     channel_metadata: dict[int, dict[str, Any]] = field(default_factory=dict)
@@ -90,6 +89,7 @@ def load_pass(folder: Path | str, channels: Iterable[int] = (), *, strict_identi
     product_dir = decoded / "MSU-MR"
     product = read_product(product_dir / "product.cbor")
     cfg = dict(product["projection_cfg"])
+    cfg.pop("tle", None)  # Legacy decoder metadata is outside the orbit input contract.
     raw_timestamps = np.asarray(cfg.pop("timestamps"), dtype=float)
     lpf = cfg["interpolate_timestamps"]
     if not isinstance(lpf, int) or isinstance(lpf, bool) or lpf <= 0:
@@ -133,7 +133,6 @@ def load_pass(folder: Path | str, channels: Iterable[int] = (), *, strict_identi
                     raise ValueError(f"channel {ch}: width disagrees with projection_cfg.image_width")
                 images[ch] = img
 
-    tle = cfg.get("tle")
     return PassData(
         name=folder.name,
         norad=norad,
@@ -146,7 +145,6 @@ def load_pass(folder: Path | str, channels: Iterable[int] = (), *, strict_identi
         status=status,
         times=times,
         images=images,
-        tle=(tle["line1"], tle["line2"]) if tle else None,
         metadata=metadata,
         raw_timestamps=raw_timestamps.copy(),
         channel_metadata={int(i["abs_index"]) + 1: dict(i) for i in product.get("images", [])},

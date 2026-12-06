@@ -25,19 +25,17 @@ def test_identity_agrees_across_labels_and_nullable_telemetry(decoded_pass):
     assert p.identity.telemetry_counts == {3: 1}
 
 
-@pytest.mark.parametrize("line", ["line1", "line2"])
-def test_conflicting_tle_is_rejected_but_auditable(decoded_pass, line):
+def test_legacy_decoder_orbit_is_ignored_and_cannot_supply_identity(decoded_pass):
     def edit(product):
-        product["projection_cfg"]["tle"][line] = product["projection_cfg"]["tle"][line].replace("57166", "59051")
+        product["projection_cfg"]["tle"] = {"line1": "malformed", "line2": "2 59051"}
 
     change_product(decoded_pass, edit)
-    with pytest.raises(IdentityConflict, match="59051"):
-        load_pass(decoded_pass)
-    p = load_pass(decoded_pass, strict_identity=False)
-    assert p.identity is not None
-    assert p.identity.status == "conflict"
+    p = load_pass(decoded_pass)
+    assert p.identity and p.identity.status == "consistent"
+    assert "tle" not in p.cfg
+    change_product(decoded_pass, lambda product: product.pop("product_source"))
     row = analyse_pass(decoded_pass)
-    assert row["skip"] == "identity_conflict"
+    assert row["skip"] == "identity_incomplete"
     assert not day_candidates([row], 57166, min_longest_s=0)
 
 

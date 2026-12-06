@@ -23,8 +23,7 @@ def test_audit_records_and_verifies_input_identity(decoded_pass, tmp_path):
     row = manifest["passes"][0]
     assert row["admitted_for"] == "geometry_and_measurement_development"
     assert row["orbit"]["recording_omm_resolution"] == "not_resolved_from_this_archive"
-    assert row["orbit"]["decoder_orbit_availability_time_utc"] is None
-    assert row["orbit"]["checksum_status"] == ["nonstandard", "nonstandard"]
+    assert row["orbit"]["recording_omm_snapshot_id"] == 4
     assert row["timing"]["absolute_utc_accuracy"] == "unknown"
     assert row["timing"]["timed_fraction"] == 0.95
     assert len(row["files"]) == 6

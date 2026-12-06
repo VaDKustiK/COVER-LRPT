@@ -28,7 +28,7 @@ def test_rate_absorbed_by_nuisance_and_no_data():
     )
 
 
-def test_trial_uses_first_orbit_only_and_scores_future_pass(decoded_pass, tmp_path):
+def test_trial_uses_first_orbit_only_and_scores_future_pass(decoded_pass, tmp_path, omm_file):
     archive = decoded_pass.parent
     start = int(decoded_pass.name.split("_")[0])
     rows = []
@@ -50,16 +50,13 @@ def test_trial_uses_first_orbit_only_and_scores_future_pass(decoded_pass, tmp_pa
             timestamps=(anchor + 100 + np.arange(60) * 1.23114).tolist(),
         )
         product["images"][0]["transform"].update(bx=0, by=0)
-        if day:
-            # Identity remains visible, but attempting to initialize from this later orbit would fail.
-            cfg["tle"]["line2"] = "2 57166"
         path.write_bytes(cbor2.dumps(product))
         cv2.imwrite(str(product_dir / "MSU-MR-2.png"), np.full((480, 512), 90, np.uint8))
         p = load_pass(folder, channels=(2,))
         rows.append({"name": p.name, "norad": p.norad, "selected_group": "dev", "files": input_files(archive, p)})
     manifest = tmp_path / "manifest.json"
     manifest.write_text(json.dumps({"schema_version": 1, "passes": [rows[1], {"selected_group": "heldout"}, rows[0]]}))
-    report = run(archive, manifest, [], "embedded", True)
+    report = run(archive, manifest, [], omm_file)
     sat = report["satellites"]["57166"]
     assert sat["seed_pass"] == decoded_pass.name
     assert sat["synthetic_first_pass_fit"][RATE] == pytest.approx(INJECTION, rel=0.005)
@@ -71,14 +68,14 @@ def test_trial_uses_first_orbit_only_and_scores_future_pass(decoded_pass, tmp_pa
     # The loader accepts an OMM with an empty OBJECT_ID. Differential corrections
     # should still use the same physical elements and never require that designator.
     explicit = tmp_path / "seeds.json"
-    explicit.write_text(json.dumps(sat["seed"]["interpreted_omm_fields"]))
-    other = run(archive, manifest, [], str(explicit), False)["satellites"]["57166"]
+    explicit.write_text(json.dumps(sat["seed"]["interpreted_omm_fields"] | {"OBJECT_ID": ""}))
+    other = run(archive, manifest, [], explicit)["satellites"]["57166"]
     assert other["synthetic_first_pass_fit"][RATE] == pytest.approx(sat["synthetic_first_pass_fit"][RATE], abs=1e-9)
     assert not report["operational_update"]
     assert json.loads(json.dumps(report, allow_nan=False)) == report
     (decoded_pass / "metadata.json").write_text("{}")
     with pytest.raises(ValueError, match="changed"):
-        run(archive, manifest, [], "embedded", True)
+        run(archive, manifest, [], omm_file)
 
 
 def test_paired_pixels_keep_reader_order_and_reviewed_gate_reserves_future(decoded_pass):

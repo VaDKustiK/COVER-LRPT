@@ -2,6 +2,8 @@
 
 An offline ground-station CLI for METEOR-M2-3 and METEOR-M2-4. It predicts passes, matches coastlines in decoded LRPT channel-2 imagery, and uses observations across passes to test and publish a local mean-motion update. Each decision has a stored report.
 
+The station uses SGP4 mean elements in OMM-compatible JSON. It also publishes GP CSV for SatDump. Manual geometry commands take an explicit OMM JSON file via `--orbit`. For an older pass, supply a seed appropriate to its date. Existing SatDump recordings can be read as they are. CelesTrak documents the transition from two-line elements, including the legacy format’s five-digit catalogue number and two-digit year limits. [CelesTrak GP format guidance](https://celestrak.org/NORAD/documentation/gp-data-formats.php)
+
 ## Command line
 
 From a checkout with uv installed, run:

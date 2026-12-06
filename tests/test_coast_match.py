@@ -50,20 +50,20 @@ def test_missing_pixels_competing_edges_and_search_limits():
     assert res["reason"] in ("ambiguous_peak", "search_boundary") and res["measured_pixel"] is None
 
 
-def test_offline_catalog_and_pass_contract(decoded_pass, tmp_path):
+def test_offline_catalog_and_pass_contract(decoded_pass, tmp_path, omm_file):
     path = decoded_pass / "satdump_output/MSU-MR/product.cbor"
     product = cbor2.loads(path.read_bytes())
     product["projection_cfg"].update(type="normal_single_line", scan_angle=110.1, interpolate_timestamps_scantime=0.2)
     product["images"][0]["transform"].update(bx=0, by=0)
     path.write_bytes(cbor2.dumps(product))
-    report = match_pass(decoded_pass, "embedded", allow_nonstandard=True)
+    report = match_pass(decoded_pass, omm_file)
     assert len(report["points"]) == len(json.loads(CATALOG.read_bytes())["landmarks"])
     assert all(not p["accepted"] and p["measured_pixel"] is None for p in report["points"])
     assert json.loads(json.dumps(report, allow_nan=False)) == report
     invalid = tmp_path / "catalog.json"
     invalid.write_text(json.dumps(json.loads(CATALOG.read_bytes()) | {"reference_sha256": "other"}))
     with pytest.raises(ValueError, match="pinned map"):
-        match_pass(decoded_pass, "embedded", invalid, True)
+        match_pass(decoded_pass, omm_file, invalid)
 
 
 def test_high_bit_depth_preserves_shift_and_flat_tile_rejects():
